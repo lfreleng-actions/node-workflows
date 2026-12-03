@@ -66,7 +66,7 @@ jobs:
       - name: 'Report fixture commit'
         id: fixture
         # yamllint disable-line rule:line-length
-        uses: lfreleng-actions/test-node-project@459eeb16595d2cc4acebb6dbfd14822cbbd273cb  # v0.2.3
+        uses: lfreleng-actions/test-node-project@c1054a8b06dcf57631d565d3fd601af79053af79  # v0.2.4
       # The pin must name a release of the canonical repository. GitHub
       # resolves a commit pushed to any fork through the parent too, so
       # the reported repository alone cannot prove that; requiring a
