@@ -1026,7 +1026,7 @@ jobs:
       - name: 'Lint the clean fixture'
         id: lint-clean
         # yamllint disable-line rule:line-length
-        uses: lfreleng-actions/standalone-linting-action@0a60cf5241a83be396fdd56bb63e9be11dd90b06  # v0.10.2
+        uses: lfreleng-actions/standalone-linting-action@5b3368abfe73fc3c193ca34dc1eb8920ba1936b2  # v0.10.3
         with:
           path_prefix: 'lint-fixture/clean'
           no_checkout: 'true'
@@ -1037,7 +1037,7 @@ jobs:
       - name: 'Lint the seeded fixture'
         id: lint-seeded
         # yamllint disable-line rule:line-length
-        uses: lfreleng-actions/standalone-linting-action@0a60cf5241a83be396fdd56bb63e9be11dd90b06  # v0.10.2
+        uses: lfreleng-actions/standalone-linting-action@5b3368abfe73fc3c193ca34dc1eb8920ba1936b2  # v0.10.3
         continue-on-error: true
         with:
           path_prefix: 'lint-fixture/seeded'
