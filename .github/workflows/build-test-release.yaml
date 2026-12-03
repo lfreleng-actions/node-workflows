@@ -1413,7 +1413,7 @@ jobs:
 
       - name: 'Build project'
         # yamllint disable-line rule:line-length
-        uses: lfreleng-actions/node-build-action@5dfea1475bbdab0d10a64359ef4dc7a6b5cae873  # v0.4.1
+        uses: lfreleng-actions/node-build-action@27b4d3aa8482632673cb2497552f26d9d017533b  # v0.4.2
         with:
           node_version: ${{ needs.node-metadata.outputs.build_node_version }}
           build_tool: ${{ needs.node-metadata.outputs.build_tool }}
@@ -1954,7 +1954,7 @@ jobs:
       - name: 'Run tests'
         id: run-tests
         # yamllint disable-line rule:line-length
-        uses: lfreleng-actions/node-build-action@5dfea1475bbdab0d10a64359ef4dc7a6b5cae873  # v0.4.1
+        uses: lfreleng-actions/node-build-action@27b4d3aa8482632673cb2497552f26d9d017533b  # v0.4.2
         # The NO_BLOCK/soft-fail pattern: setting the
         # test_permit_fail input, or the NO_BLOCK_AUDIT_FAIL
         # repository variable (an org/repo-wide override that
