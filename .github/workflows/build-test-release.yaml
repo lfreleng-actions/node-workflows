@@ -2962,7 +2962,7 @@ jobs:
         # A target already holding this release is skipped
         if: steps.registry-check.outputs.publish == 'true'
         # yamllint disable-line rule:line-length
-        uses: lfreleng-actions/node-publish-action@f1b8ef9da0e5ab4c9e386b15a3bd8895a5462648  # v0.4.2
+        uses: lfreleng-actions/node-publish-action@3130b528bc412521fee0fa7535410ba6bc18e60b  # v1.0.0
         with:
           # yamllint disable-line rule:line-length
           publish_version: ${{ steps.publish-params.outputs.publish_version }}
