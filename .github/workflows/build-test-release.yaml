@@ -1368,7 +1368,7 @@ jobs:
       # packaging step re-selects this one afterwards.
       - name: 'Set up Node.js'
         # yamllint disable-line rule:line-length
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: ${{ needs.node-metadata.outputs.node_version }}
           # setup-node v5+ caches npm unasked when package.json names
@@ -1430,7 +1430,7 @@ jobs:
       # lane would still fail with no tarball in pack-dist.
       - name: 'Restore the publish Node.js'
         # yamllint disable-line rule:line-length
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: ${{ needs.node-metadata.outputs.node_version }}
           # setup-node v5+ caches npm unasked when package.json names
@@ -2708,7 +2708,7 @@ jobs:
       # publish uses rather than whichever one the runner image carries.
       - name: 'Set up Node.js'
         # yamllint disable-line rule:line-length
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: ${{ needs.node-metadata.outputs.node_version }}
           # setup-node v5+ caches npm unasked when package.json names
