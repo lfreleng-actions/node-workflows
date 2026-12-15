@@ -1334,6 +1334,7 @@ jobs:
         run: |
           # Assert both publish lanes consume the resolver
           python3 - <<'PY'
+          import copy
           import sys
 
           import yaml
@@ -1844,6 +1845,127 @@ jobs:
           def needs_of(job):
               found = job.get('needs') or []
               return [found] if isinstance(found, str) else found
+
+          # Test scheduling is independent of audits; publication is not.
+          release_gates = {
+              'tests': (
+                  ['node-metadata', 'build'],
+                  "!cancelled() && needs.build.result == 'success' "
+                  '&& inputs.tests_enabled',
+              ),
+              'attach-artefacts': (
+                  ['tag-validate', 'build', 'audit', 'sbom', 'grype',
+                   'tests', 'attest', 'sign-artefacts'],
+                  "!cancelled() && needs.build.result == 'success' "
+                  '&& contains(fromJSON(\'["success", "skipped"]\'), '
+                  'needs.tests.result) '
+                  "&& (needs.audit.result == 'success' || "
+                  "(needs.audit.result == 'skipped' && !inputs.audit_enabled)) "
+                  "&& (needs.sbom.result == 'success' || "
+                  "(needs.sbom.result == 'skipped' && !inputs.sbom_enabled)) "
+                  "&& (needs.grype.result == 'success' || "
+                  "(needs.grype.result == 'skipped' && "
+                  '(!inputs.grype_enabled || !inputs.sbom_enabled))) '
+                  "&& (needs.attest.result == 'success' || "
+                  "needs.attest.result == 'skipped') "
+                  "&& (needs.sign-artefacts.result == 'success' || "
+                  "needs.sign-artefacts.result == 'skipped')",
+              ),
+              'attest': (
+                  ['build', 'sbom'],
+                  "!cancelled() && needs.build.result == 'success' "
+                  '&& inputs.attestations',
+              ),
+              'sign-artefacts': (
+                  ['build'],
+                  '!cancelled() && inputs.sigstore_sign '
+                  "&& needs.build.result == 'success'",
+              ),
+              'nexus-publish': (
+                  ['tag-validate', 'node-metadata', 'build',
+                   'attach-artefacts', 'resolve-publish-targets'],
+                  '!cancelled() && inputs.nexus_publish '
+                  "&& needs.attach-artefacts.result == 'success' "
+                  "&& needs.resolve-publish-targets.result == 'success'",
+              ),
+              'promote-release': (
+                  ['tag-validate', 'attach-artefacts', 'nexus-publish'],
+                  "!cancelled() && needs.tag-validate.result == 'success' "
+                  "&& needs.attach-artefacts.result == 'success' "
+                  "&& (needs.nexus-publish.result == 'success' || "
+                  "(needs.nexus-publish.result == 'skipped' "
+                  '&& !inputs.nexus_publish))',
+              ),
+          }
+
+          def release_gate_errors(jobs):
+              found = []
+              for job_id, (wanted_needs, expression) in release_gates.items():
+                  job = jobs.get(job_id) or {}
+                  if needs_of(job) != wanted_needs:
+                      found.append(
+                          f'build-test-release.yaml/{job_id}: '
+                          'release dependency contract changed'
+                      )
+                  wanted_if = OPEN + expression + CLOSE
+                  if str(job.get('if', '')).strip() != wanted_if:
+                      found.append(
+                          f'build-test-release.yaml/{job_id}: '
+                          'release condition contract changed'
+                      )
+              return found
+
+          errors.extend(release_gate_errors(btr_jobs))
+
+          # Exercise the checker without modifying the parsed live document.
+          proposed = copy.deepcopy(btr_jobs)
+          test_needs, test_expression = release_gates['tests']
+          proposed['tests']['needs'] = list(test_needs)
+          proposed['tests']['if'] = OPEN + test_expression + CLOSE
+          if release_gate_errors(proposed):
+              errors.append('Release gate checker rejected the intended graph')
+
+          def rejects_release_mutation(label, jobs):
+              if not release_gate_errors(jobs):
+                  errors.append(f'Release gate checker accepted {label}')
+
+          for prerequisite in ('audit', 'sbom', 'grype'):
+              mutant = copy.deepcopy(proposed)
+              mutant['tests']['needs'].append(prerequisite)
+              rejects_release_mutation(
+                  f'tests waiting on {prerequisite}', mutant
+              )
+              mutant = copy.deepcopy(proposed)
+              mutant['tests']['if'] = (
+                  OPEN + test_expression
+                  + f" && needs.{prerequisite}.result == 'success'" + CLOSE
+              )
+              rejects_release_mutation(
+                  f'tests gated on {prerequisite}', mutant
+              )
+
+          for clause in (
+                  '!cancelled() && ',
+                  "needs.build.result == 'success' && ",
+                  ' && inputs.tests_enabled'):
+              mutant = copy.deepcopy(proposed)
+              mutant['tests']['if'] = (
+                  OPEN + test_expression.replace(clause, '') + CLOSE
+              )
+              rejects_release_mutation(f'tests missing {clause!r}', mutant)
+
+          for job_id, (wanted_needs, _) in release_gates.items():
+              for prerequisite in wanted_needs:
+                  mutant = copy.deepcopy(proposed)
+                  mutant[job_id]['needs'] = [
+                      need for need in wanted_needs if need != prerequisite
+                  ]
+                  rejects_release_mutation(
+                      f'{job_id} missing prerequisite {prerequisite}', mutant
+                  )
+              mutant = copy.deepcopy(proposed)
+              mutant[job_id]['if'] = OPEN + 'true' + CLOSE
+              rejects_release_mutation(f'{job_id} bypassing its gate', mutant)
 
           btr_publish = btr_jobs['nexus-publish']
           btr_promote = btr_jobs['promote-release']
