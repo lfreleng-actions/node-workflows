@@ -1,0 +1,11 @@
+---
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The Linux Foundation
+
+minimums:
+  # The release the lint job was verified against.
+  lfreleng-actions/standalone-linting-action: v0.10.2
+  # The dependency_* detection inputs.
+  lfreleng-actions/repository-metadata-action: v0.5.4
+  # Validate-only mode, escaped log values, and retried install.
+  lfreleng-actions/grype-scan-action: v0.6.2

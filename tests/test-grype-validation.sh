@@ -7,8 +7,8 @@
 # Each workflow that scans an SBOM with lfreleng-actions/grype-scan-action
 # validates the policy inputs first, in its gerrit-validate job, by
 # running the same action in validate-only mode. That step must use
-# the action at the scan step's pin, pass validate-only as the literal
-# 'true' and mirror every input the scan passes, whatever the shape of
+# the action, pass validate-only as the literal 'true', and mirror
+# every input the scan passes, whatever the shape of
 # its value (a literal, one expression or a compound expression), as
 # the identical string, and nothing else. The only inputs it may omit
 # are a fixed, named set: sbom and target, which validate-only has no
@@ -42,8 +42,7 @@
 # input; this check holds the lanes to the shape that fails fast
 # instead.
 #
-# It checks the real workflows, then verifies that mutants fail and
-# a coordinated pin bump passes.
+# It checks the real workflows, then verifies that mutants fail.
 #
 # Usage: bash tests/test-grype-validation.sh [<workflows-dir>]
 #
@@ -66,7 +65,7 @@ if ! python3 -c 'import yaml' 2>/dev/null; then
 fi
 
 # '-I' keeps the working directory off sys.path.
-python3 -IB - "${workflows}" "${script_dir}" <<'PYEOF'
+python3 -IB - "${workflows}" <<'PYEOF'
 import copy
 import pathlib
 import re
@@ -74,12 +73,7 @@ import sys
 
 import yaml
 
-sys.path.insert(0, sys.argv[2])
-from action_pins import action_calls, pin_cases, pin_errors
-
 ACTION = "lfreleng-actions/grype-scan-action"
-# Require validate-only with escaped rejected values and a retried Grype install.
-MIN_VERSION = (0, 6, 2)
 
 VALIDATE_JOB = "gerrit-validate"
 VALIDATOR = "Validate Grype inputs"
@@ -179,6 +173,10 @@ def reads_grype_input(step, allowed):
     return found - set(allowed)
 
 
+def is_grype_call(step):
+    return str(step.get("uses", "")).partition("@")[0].lower() == ACTION
+
+
 def check_lane(name, doc):
     """Return the list of problems in one parsed lane workflow."""
     problems = []
@@ -208,6 +206,14 @@ def check_lane(name, doc):
             spec.get("type"), spec.get("default")
         ) != ("string", ""):
             problems.append(f"input {key} is not a string defaulting to ''")
+    calls = sum(
+        is_grype_call(entry)
+        for job_id, job in (doc.get("jobs") or {}).items()
+        if isinstance(job, dict)
+        for entry in (job, *steps_of(doc, job_id))
+    )
+    if calls != 2:
+        problems.append(f"{ACTION} is used {calls} times, expected 2")
     validate = steps_of(doc, VALIDATE_JOB)
     scan = one(steps_of(doc, SCAN_JOB), "id", SCAN_ID, SCAN_JOB, problems)
     validator = one(validate, "name", VALIDATOR, VALIDATE_JOB, problems)
@@ -222,7 +228,7 @@ def check_lane(name, doc):
                 f" {(scan.get('with') or {}).get(passed)!r}, expected {want!r}"
             )
     for label, step in ((SCAN_ID, scan), (VALIDATOR, validator)):
-        if str(step.get("uses", "")).partition("@")[0].lower() != ACTION:
+        if not is_grype_call(step):
             problems.append(f"{label} uses {step.get('uses')!r}, not {ACTION}")
     if "if" in validator:
         problems.append(f"'{VALIDATOR}' is conditional; it must always run")
@@ -333,21 +339,8 @@ def load(path):
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
-def grype_pin_errors(sources):
-    calls = list(action_calls(sources, ACTION, yaml.compose))
-    problems = pin_errors(calls, ACTION, MIN_VERSION)
-    for name in sources:
-        count = sum(call.file == name for call in calls)
-        if count != 2:
-            problems.append(f"{name}: {ACTION} is used {count} times, expected 2")
-    return problems
-
-
 def check_dir(root, sources):
     failures = 0
-    for problem in grype_pin_errors(sources):
-        print(f"::error::{problem}")
-        failures += 1
     for name in LANES:
         path = root / name
         if name not in sources:
@@ -384,6 +377,9 @@ def lane_mutants(doc):
     d = copy.deepcopy(doc)
     scan(d)["uses"] = validator(d)["uses"].replace(ACTION, "example/other-action")
     yield "scan calls another action", d
+    d = copy.deepcopy(doc)
+    d["jobs"][SCAN_JOB]["steps"].append({"uses": scan(d)["uses"]})
+    yield "a third use of the action", d
     d = copy.deepcopy(doc)
     validator(d)["with"]["permit-fail"] = "${{ inputs.grype_permit_fail }}"
     yield "validator shortens a compound expression", d
@@ -564,26 +560,6 @@ def self_test(root, sources):
         ):
             escaped += 1
             print(f"::error::mutant not caught: {label}")
-    calls = list(action_calls(sources, ACTION, yaml.compose))
-    for label, rewritten, should_pass in pin_cases(sources, calls, ACTION):
-        total += 1
-        problems = grype_pin_errors(rewritten)
-        if should_pass:
-            problems += [
-                problem for name, text in rewritten.items()
-                for problem in check_lane(name, yaml.safe_load(text))
-            ]
-        if bool(problems) == should_pass:
-            escaped += 1
-            print(f"::error::unexpected pin check result for {label}: {problems}")
-    extra = (
-        "\n  extra-grype:\n    steps:\n"
-        f"      - uses: {ACTION}@{calls[0].ref}{calls[0].comment}\n"
-    )
-    total += 1
-    if not grype_pin_errors({**sources, name: sources[name] + extra}):
-        escaped += 1
-        print("::error::mutant not caught: a third use of the action")
     print(f"Self-tests passed: {total - escaped}/{total}")
     return escaped
 

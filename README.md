@@ -1630,12 +1630,14 @@ detection and Grype at `build-test.yaml`'s pins over the pull
 request's own merge commit, and require a `true` or `false` verdict to
 reach Grype as the matching gate reason. The
 `dependency-change-wiring` job holds `build-test.yaml` to the same
-expressions and drives its ecosystems validation. The
+expressions and drives its ecosystems validation. The `gha-pin-policy`
+hook checks pin agreement and the minimums in
+[`.github/pin-policy.yaml`](.github/pin-policy.yaml). The
 `grype-input-contract` job runs `tests/test-grype-validation.sh`,
 which holds every lane's `gerrit-validate` to validating its Grype
-inputs through `grype-scan-action`'s validation mode: one pin for
-validator and scan, every key of the scan step's `with:` block
-mirrored as the identical string, whatever the shape of its value,
+inputs through `grype-scan-action`'s validation mode: one call for
+validation and one for scanning, every key of the scan step's `with:`
+block mirrored as the identical string, whatever the shape of its value,
 except a fixed, named set (the SBOM, the artefact name, the token and
 the dependency-change signal), nothing else, no shell check of an
 input the action owns, and the lanes' declared defaults. It compares
