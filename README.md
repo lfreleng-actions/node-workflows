@@ -43,15 +43,16 @@ build -> { tests | audit | sbom -> grype }
 repository-metadata -> grype
 ```
 
-`build-test-release.yaml` (gating inversion: the audits gate the
-expensive test suite on releases):
+`build-test-release.yaml` runs tests alongside audits after the build.
+Attachment still requires every enabled check, attestation, and signature:
 
 ```text
 gerrit-validate -> { repository-metadata | node-metadata | tag-validate }
-{ tag-validate | node-metadata } -> build -> { audit | sbom -> grype }
-  -> tests -> attach-artefacts -> nexus-publish -> promote-release
-{ build | sbom } -> attest -> attach-artefacts
-build -> sign-artefacts -> attach-artefacts
+{ tag-validate | node-metadata } -> build -> { tests | audit | sbom -> grype }
+{ build | tests | audit | sbom | grype | attest | sign-artefacts }
+  -> attach-artefacts -> nexus-publish -> promote-release
+{ build | sbom } -> attest
+build -> sign-artefacts
 ```
 
 `nexus-publish` skips when `nexus_publish` is `false`, and

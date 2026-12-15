@@ -7,10 +7,9 @@
 # Reproduces the canonical Linux Foundation release pipeline shape. The
 # repository-metadata job runs in parallel as an informational step;
 # node-metadata resolves the effective Node.js version and build tool.
-# After build the audit jobs in { } run in parallel; the tests then gate
-# on ALL of them (gating inversion: on releases the audits gate the
-# expensive test matrix), and publishing runs at the end:
-#   tag-validate -> build -> { audit | sbom -> grype } -> tests
+# After build the tests and audit jobs in { } run in parallel. The
+# release attachment independently gates on every enabled check:
+#   tag-validate -> build -> { tests | audit | sbom -> grype }
 #     -> attach-artefacts -> nexus-publish -> promote-release
 # The sign-artefacts job (Sigstore keyless) runs after build when the
 # sigstore_sign input enables it; nexus-publish runs when the
@@ -1882,20 +1881,14 @@ jobs:
     # expands its matrix, hence the fallback.
     name: ${{ matrix.name || 'Tests' }}
     runs-on: 'ubuntu-latest'
-    # Deferred until the audit operations (audit and Grype) pass, so
-    # the expensive test suite is skipped when either audit step fails
-    # (gating inversion: audits gate tests on releases). Disabled
-    # audit/SBOM jobs report 'skipped' and do not block the tests, but
-    # the direct sbom check keeps a genuine SBOM failure (which also
-    # skips Grype) gating the tests as before.
+    # Tests consume no audit or signing output, so run beside the
+    # audits after build. attach-artefacts independently gates the
+    # release on every enabled check and provenance record.
     needs:
       - 'node-metadata'
       - 'build'
-      - 'audit'
-      - 'sbom'
-      - 'grype'
     # yamllint disable-line rule:line-length
-    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.audit.result == 'success' || (needs.audit.result == 'skipped' && !inputs.audit_enabled)) && (needs.sbom.result == 'success' || (needs.sbom.result == 'skipped' && !inputs.sbom_enabled)) && (needs.grype.result == 'success' || (needs.grype.result == 'skipped' && (!inputs.grype_enabled || !inputs.sbom_enabled))) && inputs.tests_enabled }}
+    if: ${{ !cancelled() && needs.build.result == 'success' && inputs.tests_enabled }}
     # Every leg runs to completion; any failing leg fails the job,
     # and with it the release gate in attach-artefacts
     strategy:
